@@ -20,6 +20,7 @@ import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** Signed Tuya cloud OpenAPI client (same algorithm as feeder.py). */
@@ -35,26 +36,79 @@ final class Tuya {
         deviceId = conf.optString("device_id");
     }
 
-    /**
-     * Load config from the app's private storage. A config.json pushed over adb to the
-     * external files dir is first moved into private storage, so the secret does not
-     * stay on shared storage.
-     */
+    /** Tuya data centers the settings page may pick; nothing else is accepted. */
+    static final String[] ENDPOINTS = {
+        "https://openapi.tuyacn.com", "https://openapi.tuyaus.com", "https://openapi-ueaz.tuyaus.com",
+        "https://openapi.tuyaeu.com", "https://openapi-weaz.tuyaeu.com", "https://openapi.tuyain.com",
+        "https://openapi-sg.iotbing.com",
+    };
+
+    static boolean knownEndpoint(String e) {
+        for (String x : ENDPOINTS) if (x.equals(e)) return true;
+        return false;
+    }
+
+    /** The only place credentials live on the phone: the app's private storage. */
+    static File configFile(Context ctx) { return new File(ctx.getFilesDir(), "config.json"); }
+
+    static JSONObject readConfig(Context ctx) throws Exception {
+        File f = configFile(ctx);
+        if (!f.exists()) return null;
+        return new JSONObject(new String(readAll(f), StandardCharsets.UTF_8));
+    }
+
+    static void writeConfig(Context ctx, JSONObject conf) throws Exception {
+        File tmp = new File(ctx.getFilesDir(), "config.json.tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(conf.toString().getBytes(StandardCharsets.UTF_8)); }
+        if (!tmp.renameTo(configFile(ctx))) throw new Exception("保存配置失败");
+    }
+
     static Tuya load(Context ctx) throws Exception {
-        File priv = new File(ctx.getFilesDir(), "config.json");
-        File ext = new File(ctx.getExternalFilesDir(null), "config.json");
-        if (ext.exists()) {
-            byte[] b = readAll(ext);
-            new JSONObject(new String(b, StandardCharsets.UTF_8)); // validate before replacing
-            try (FileOutputStream o = new FileOutputStream(priv)) { o.write(b); }
-            ext.delete();
-        }
-        if (!priv.exists()) throw new Exception("还没有配置。请在电脑上用 adb 推送 config.json。");
-        Tuya t = new Tuya(new JSONObject(new String(readAll(priv), StandardCharsets.UTF_8)));
-        if (t.cid.isEmpty() || t.secret.isEmpty() || t.deviceId.isEmpty()) {
-            throw new Exception("配置不完整（需要 access_id、access_secret、device_id）");
-        }
+        JSONObject conf = readConfig(ctx);
+        if (conf == null) throw new Exception("还没有配置");
+        Tuya t = new Tuya(conf);
+        if (t.cid.isEmpty() || t.secret.isEmpty() || t.deviceId.isEmpty()) throw new Exception("配置不完整");
         return t;
+    }
+
+    /** Devices linked to this cloud project (via the Smart Life account the project is bound to). */
+    JSONArray listDevices() throws Exception {
+        TreeMap<String, String> q = new TreeMap<>();
+        q.put("size", "50");
+        JSONObject r = call("GET", "/v1.0/iot-01/associated-users/devices", q, null);
+        JSONArray items = null;
+        if (r.optBoolean("success")) {
+            JSONObject res = r.optJSONObject("result");
+            items = res != null ? res.optJSONArray("devices") : r.optJSONArray("result");
+        } else {
+            TreeMap<String, String> q2 = new TreeMap<>();
+            q2.put("page_size", "20");
+            JSONObject r2 = call("GET", "/v2.0/cloud/thing/device", q2, null);
+            if (!r2.optBoolean("success")) throw new Exception(describe(r));
+            items = r2.optJSONArray("result");
+        }
+        JSONArray out = new JSONArray();
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONObject d = items.getJSONObject(i);
+            out.put(new JSONObject().put("id", d.optString("id")).put("name", d.optString("name"))
+                    .put("category", d.optString("category"))
+                    .put("online", d.optBoolean("online", d.optBoolean("isOnline"))));
+        }
+        return out;
+    }
+
+    /** Human hint for the errors people actually hit while setting up. */
+    static String describe(JSONObject r) {
+        int code = r.optInt("code");
+        String msg = r.optString("msg");
+        switch (code) {
+            case 1004: return "签名不对：Access Secret 填错了（" + code + "）";
+            case 1005: case 2017: return "Access ID 不对，或者数据中心选错了（" + code + "）";
+            case 1010: case 1011: return "登录凭证失效，请重试（" + code + "）";
+            case 1106: case 28841101: case 28841002:
+                return "没有权限：确认项目已开通 IoT Core，且数据中心和 App 账号一致（" + code + "）";
+            default: return (msg.isEmpty() ? "请求失败" : msg) + "（" + code + "）";
+        }
     }
 
     private static byte[] readAll(File f) throws Exception {
@@ -133,9 +187,7 @@ final class Tuya {
         TreeMap<String, String> q = new TreeMap<>();
         q.put("grant_type", "1");
         JSONObject r = raw("GET", "/v1.0/token", q, null, null);
-        if (!r.optBoolean("success")) {
-            throw new Exception("获取 token 失败: " + r.optInt("code") + " " + r.optString("msg"));
-        }
+        if (!r.optBoolean("success")) throw new Exception(describe(r));
         JSONObject res = r.getJSONObject("result");
         token = res.getString("access_token");
         tokenExpires = System.currentTimeMillis() + res.optLong("expire_time", 7200) * 1000;

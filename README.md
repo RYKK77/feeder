@@ -98,17 +98,9 @@ FeederAndroid/build.sh
 adb install -r --user 0 FeederAndroid/feeder.apk
 ```
 
-**配置不会打包进 APK。** 用 adb 推送到 App 的目录：
+**配置不会打包进 APK，也不需要电脑。** 第一次打开 App 会进入「连接你的喂食器」页面：填入 Access ID、Access Secret，选好数据中心，点「连接并查找设备」，再从列表里选中你的喂食器保存即可。凭据只保存在 App 的私有存储里，页面拿不回 Secret；之后可以在首页右上角的齿轮里查看、更换或清除配置。数据中心只能从涂鸦官方的几个地址里选。
 
-```bash
-adb shell mkdir -p /sdcard/Android/data/local.feeder/files
-```
-
-```bash
-adb push ~/.config/tuya-feeder/config.json /sdcard/Android/data/local.feeder/files/config.json
-```
-
-App 第一次启动时会把配置移进自己的私有存储，并删掉公共目录里的这份副本。
+所以 APK 可以直接发给别人用：对方需要有自己的涂鸦喂食器，并完成上面的「第一步」拿到自己的 Access ID/Secret。**别把你自己的 Access ID/Secret 发给别人**，它能控制你的喂食器。
 
 App 里的功能：
 
@@ -121,6 +113,7 @@ App 里的功能：
 ## 安全
 
 - 仓库里没有任何密钥。Access ID/Secret、访问令牌、投喂记录、签名密钥都只存在本机 `~/.config/tuya-feeder/` 和手机 App 的私有存储里，`.gitignore` 也把这些文件名都排除了。
+- 安卓 App 关闭了系统备份，也不可调试，adb 读不到它的私有存储；清除配置会同时删除凭据、设备和本地记录。
 - 万一 Access Secret 泄露，到涂鸦平台的项目概览里重置，再更新两端的配置即可。
 
 ## 许可证

@@ -29,6 +29,9 @@ final class History {
 
     private static File file(Context c) { return new File(c.getFilesDir(), "feed_history.json"); }
 
+    /** Drop the archive (used when the account or device changes). */
+    static synchronized void reset(Context c) { file(c).delete(); }
+
     static synchronized JSONObject load(Context c) {
         try (FileInputStream in = new FileInputStream(file(c))) {
             byte[] b = new byte[(int) file(c).length()];

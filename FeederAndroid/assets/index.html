@@ -188,6 +188,43 @@
   }
   nav.tabs button.on { color: var(--primary); font-weight: 700; }
 
+  /* setup */
+  .setup-steps { margin-top: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .setup-steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; }
+  .setup-steps b { font-weight: 700; }
+  .form { margin-top: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .field input, .field select {
+    font: inherit; font-size: 16px; color: var(--ink); background: var(--field); border: 0; border-radius: 14px;
+    padding: 12px 14px; width: 100%; outline: none; -webkit-appearance: none; appearance: none;
+  }
+  .field input:focus, .field select:focus { box-shadow: 0 0 0 2px var(--ring); }
+  .pw { display: flex; gap: 8px; }
+  .pw input { flex: 1; min-width: 0; }
+  .pw button { border: 0; border-radius: 14px; background: var(--chip); padding: 0 14px; font-size: 14px; font-weight: 700; flex: none; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .btn-primary {
+    height: 50px; border-radius: 25px; border: 0; background: var(--primary); color: #fff; font-size: 16px; font-weight: 900; width: 100%;
+  }
+  .btn-primary:disabled { opacity: .45; }
+  .btn-soft { height: 44px; border-radius: 22px; border: 0; background: var(--soft); color: var(--primary); font-size: 14px; font-weight: 700; padding: 0 16px; }
+  .devs { display: flex; flex-direction: column; gap: 8px; }
+  .dev {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 0; width: 100%;
+    background: var(--field); text-align: left;
+  }
+  .dev.on { box-shadow: 0 0 0 2px var(--primary); background: var(--soft); }
+  .dev .nm { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .dev .nm b { font-size: 15px; }
+  .dev .nm span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .radio { width: 20px; height: 20px; border-radius: 10px; border: 2px solid var(--off); flex: none; }
+  .dev.on .radio { border: 6px solid var(--primary); }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .kv:first-of-type { border-top: 0; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .danger { border: 0; background: none; color: var(--err); font-size: 14px; font-weight: 700; padding: 12px 0; }
+
   .msg {
     position: fixed; left: 16px; right: 16px; top: 14px; padding: 12px 14px; border-radius: 14px;
     color: #fff; font-size: 14px; display: none; z-index: 9;
@@ -208,7 +245,10 @@
         <h1 id="title">橘猫的喂食器</h1>
         <div class="status" id="state"><span class="dot"></span><span>读取中…</span></div>
       </div>
-      <button class="round" id="refresh" aria-label="刷新"></button>
+      <div style="display:flex;gap:8px">
+        <button class="round" id="openSettings" aria-label="设置"></button>
+        <button class="round" id="refresh" aria-label="刷新"></button>
+      </div>
     </div>
 
     <div class="card hero">
@@ -307,6 +347,52 @@
       </div>
       <div class="chartbox" id="hChart"></div>
       <p class="note" id="hNote"></p>
+    </div>
+  </section>
+  <!-- ============ 设置 / 首次连接 ============ -->
+  <section id="tab-setup" hidden>
+    <div class="head">
+      <div>
+        <h1 id="setupTitle">连接你的喂食器</h1>
+        <div class="sub" id="setupSub">填一次就好，凭据只保存在这台手机上</div>
+      </div>
+      <button class="round" id="setupClose" aria-label="关闭设置" hidden></button>
+    </div>
+
+    <div class="card form" id="setupCurrent" hidden>
+      <div>
+        <div class="kv"><span>喂食器</span><span id="curDevice"></span></div>
+        <div class="kv"><span>Access ID</span><span id="curId"></span></div>
+        <div class="kv"><span>数据中心</span><span id="curDc"></span></div>
+      </div>
+      <button class="btn-soft" id="changeCfg">更换账号或设备</button>
+      <button class="danger" id="clearCfg">清除这台手机上的配置</button>
+    </div>
+
+    <div id="setupForm">
+      <div class="card setup-steps" id="setupSteps">
+        <ol>
+          <li>在电脑上登录<b>涂鸦开发者平台</b>，创建一个「智能家居」云项目，数据中心选和你 App 账号相同的区域。</li>
+          <li>在项目的「设备」里选「关联 App 账号」，用<b>智能生活</b> App 扫码授权。</li>
+          <li>在项目概览里复制 <b>Access ID</b> 和 <b>Access Secret</b>，填到下面。</li>
+        </ol>
+        <button class="btn-soft" id="openTuya" style="align-self:flex-start">打开涂鸦开发者平台</button>
+      </div>
+      <div class="card form">
+        <label class="field">Access ID
+          <input id="fId" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例如 abcd1234efgh5678ijkl">
+        </label>
+        <label class="field">Access Secret
+          <span class="pw"><input id="fSecret" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="32 位字符"><button id="fShow" type="button">显示</button></span>
+          <span class="hint" id="fSecretHint" hidden>不修改的话留空即可</span>
+        </label>
+        <label class="field">数据中心
+          <select id="fDc"></select>
+        </label>
+        <button class="btn-primary" id="fTest">连接并查找设备</button>
+        <div class="devs" id="fDevices"></div>
+        <button class="btn-primary" id="fSave" hidden>保存并开始使用</button>
+      </div>
     </div>
   </section>
 </main>
@@ -425,6 +511,7 @@ function setBusy(b) {
 let tab = "feed";
 function showTab(t) {
   tab = t;
+  $("tab-setup").hidden = true;
   for (const x of ["feed", "plan", "hist"]) {
     $("tab-" + x).hidden = x !== t;
     $("nav-" + x).classList.toggle("on", x === t);
@@ -761,6 +848,84 @@ function bindSeg(id, set) {
   });
 }
 
+// ---------- 设置 / 首次连接 ----------
+const DCS = [
+  ["中国", "https://openapi.tuyacn.com"], ["美国西部", "https://openapi.tuyaus.com"],
+  ["美国东部", "https://openapi-ueaz.tuyaus.com"], ["欧洲中部", "https://openapi.tuyaeu.com"],
+  ["欧洲西部", "https://openapi-weaz.tuyaeu.com"], ["印度", "https://openapi.tuyain.com"],
+  ["新加坡", "https://openapi-sg.iotbing.com"],
+];
+let setupDevs = [], setupPick = null, setupSummary = null;
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function setupCall(accessId, secret, endpoint) {
+  return new Promise(resolve => { const id = "s" + (++seq); pending[id] = resolve; Native.testCredentials(id, accessId, secret, endpoint); });
+}
+function openSetup(editing) {
+  setupSummary = JSON.parse(Native.configSummary());
+  const configured = !!setupSummary.configured;
+  for (const x of ["feed", "plan", "hist"]) $("tab-" + x).hidden = true;
+  $("tab-setup").hidden = false;
+  document.querySelector("nav.tabs").hidden = !configured;
+  $("savebar").hidden = true;
+  tab = "setup";
+  window.scrollTo(0, 0);
+  $("setupClose").hidden = !configured;
+  $("setupTitle").textContent = configured ? "设置" : "连接你的喂食器";
+  $("setupSub").textContent = configured ? "凭据只保存在这台手机上" : "填一次就好，凭据只保存在这台手机上";
+  const showForm = !configured || editing;
+  $("setupCurrent").hidden = !configured || editing;
+  $("setupForm").hidden = !showForm;
+  $("setupSteps").hidden = configured;
+  if (configured) {
+    $("curDevice").textContent = setupSummary.deviceName || setupSummary.deviceId || "–";
+    $("curId").textContent = setupSummary.accessIdMasked || "–";
+    $("curDc").textContent = (DCS.find(d => d[1] === setupSummary.endpoint) || ["–"])[0];
+  }
+  if (showForm) {
+    $("fId").value = setupSummary.accessId || "";
+    $("fSecret").value = "";
+    $("fSecretHint").hidden = !setupSummary.hasSecret;
+    $("fSecret").placeholder = setupSummary.hasSecret ? "已保存（不改就留空）" : "32 位字符";
+    $("fDc").innerHTML = DCS.map(([n, u]) => `<option value="${u}">${n}</option>`).join("");
+    $("fDc").value = setupSummary.endpoint || DCS[0][1];
+    setupDevs = []; setupPick = null; renderSetupDevices();
+  }
+}
+function renderSetupDevices() {
+  const box = $("fDevices");
+  if (!setupDevs.length) { box.innerHTML = ""; $("fSave").hidden = true; return; }
+  box.innerHTML = '<div class="hint">选择要控制的喂食器</div>' + setupDevs.map((d, i) => `
+    <button class="dev ${setupPick === i ? "on" : ""}" data-i="${i}">
+      <span class="radio"></span>
+      <span class="nm"><b>${esc(d.name || "未命名设备")}</b><span>${d.category === "cwwsq" ? "宠物喂食器" : esc(d.category || "其他设备")} · ${d.online ? "在线" : "离线"}</span></span>
+    </button>`).join("");
+  box.querySelectorAll(".dev").forEach(b => b.onclick = () => { setupPick = Number(b.dataset.i); renderSetupDevices(); });
+  $("fSave").hidden = false;
+  $("fSave").disabled = setupPick === null;
+}
+async function testSetup() {
+  const btn = $("fTest");
+  btn.disabled = true; btn.textContent = "连接中…";
+  const r = await setupCall($("fId").value, $("fSecret").value, $("fDc").value);
+  btn.disabled = false; btn.textContent = "重新查找设备";
+  if (r.error) { setupDevs = []; renderSetupDevices(); flash(r.error, true); return; }
+  setupDevs = r.devices || [];
+  if (!setupDevs.length) { renderSetupDevices(); flash("连接成功，但项目里没有设备：请先在涂鸦平台用智能生活 App 扫码关联账号", true); return; }
+  const cur = setupSummary && setupSummary.deviceId;
+  const feeders = setupDevs.map((d, i) => d.category === "cwwsq" ? i : -1).filter(i => i >= 0);
+  setupPick = setupDevs.findIndex(d => d.id === cur);
+  if (setupPick < 0) setupPick = feeders.length === 1 ? feeders[0] : (setupDevs.length === 1 ? 0 : null);
+  renderSetupDevices();
+}
+function saveSetup() {
+  const d = setupDevs[setupPick];
+  if (!d) return;
+  const err = Native.saveConfig($("fId").value, $("fSecret").value, $("fDc").value, d.id, d.name || "");
+  $("fSecret").value = "";
+  if (err) { flash(err, true); return; }
+  location.reload();
+}
+
 // ---------- refresh ----------
 async function refresh() {
   const cfgErr = Native.configError();
@@ -790,6 +955,24 @@ async function refresh() {
 
 // ---------- wiring ----------
 $("refresh").innerHTML = I.refresh(20);
+$("openSettings").innerHTML = SV(20, '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
+$("setupClose").innerHTML = SV(20, '<path d="M6 6l12 12M18 6L6 18"/>', 2.4);
+$("openSettings").onclick = () => openSetup(false);
+$("setupClose").onclick = () => { document.querySelector("nav.tabs").hidden = false; showTab("feed"); };
+$("changeCfg").onclick = () => openSetup(true);
+$("clearCfg").onclick = () => {
+  if (!confirm("清除后，这台手机上的 Access ID、Secret、设备和本地记录都会删除，需要重新填写。确定吗？")) return;
+  Native.clearConfig();
+  location.reload();
+};
+$("openTuya").onclick = () => Native.openTuyaSite();
+$("fShow").onclick = () => {
+  const p = $("fSecret").type === "password";
+  $("fSecret").type = p ? "text" : "password";
+  $("fShow").textContent = p ? "隐藏" : "显示";
+};
+$("fTest").onclick = testSetup;
+$("fSave").onclick = saveSetup;
 $("icClock").innerHTML = I.clock(15);
 $("add").innerHTML = I.plus(16) + "<span>添加</span>";
 $("hPrev").innerHTML = I.left(18);
@@ -815,13 +998,17 @@ bindSeg("hDimSeg", v => hDim = v);
 bindSeg("hStyleSeg", v => hStyle = v);
 window.addEventListener("resize", () => { if (tab === "hist") renderChart(hStats()); });
 window.onOverlayChanged = renderOverlay;
-window.onAppResume = () => { if (!dirty()) refresh(); };
+window.onAppResume = () => { if (tab !== "setup" && !Native.configError() && !dirty()) refresh(); };
 window.onFedFromShortcut = () => setTimeout(refresh, 6000);
 setInterval(() => { if (tab === "feed") renderFeedTab(); }, 60000);
 
-renderFeedTab();
-loadHistory(false);
-refresh();
+if (Native.configError()) {
+  openSetup(false);
+} else {
+  renderFeedTab();
+  loadHistory(false);
+  refresh();
+}
 </script>
 </body>
 </html>

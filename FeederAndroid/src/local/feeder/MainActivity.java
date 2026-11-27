@@ -154,6 +154,22 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Validate form input; an empty secret reuses the saved one if the Access ID is unchanged. */
+    private JSONObject credentials(String accessId, String secret, String endpoint) throws Exception {
+        accessId = accessId == null ? "" : accessId.trim();
+        secret = secret == null ? "" : secret.trim();
+        if (accessId.isEmpty()) throw new Exception("请填写 Access ID");
+        if (!Tuya.knownEndpoint(endpoint)) throw new Exception("请选择数据中心");
+        if (secret.isEmpty()) {
+            JSONObject old = Tuya.readConfig(this);
+            if (old == null || !accessId.equals(old.optString("access_id")) || old.optString("access_secret").isEmpty()) {
+                throw new Exception("请填写 Access Secret");
+            }
+            secret = old.optString("access_secret");
+        }
+        return new JSONObject().put("access_id", accessId).put("access_secret", secret).put("endpoint", endpoint);
+    }
+
     private void reply(String id, String json) {
         String js = "window.__reply(" + JSONObject.quote(id) + "," + JSONObject.quote(json) + ")";
         runOnUiThread(() -> web.evaluateJavascript(js, null));
@@ -162,6 +178,82 @@ public class MainActivity extends Activity {
     final class Bridge {
         @JavascriptInterface
         public String deviceId() { return tuya == null ? "" : tuya.deviceId; }
+
+        /** What the settings page may show. Never includes the secret. */
+        @JavascriptInterface
+        public String configSummary() {
+            JSONObject o = new JSONObject();
+            try {
+                JSONObject c = Tuya.readConfig(MainActivity.this);
+                o.put("configured", tuya != null);
+                if (c != null) {
+                    String id = c.optString("access_id");
+                    o.put("accessId", id);
+                    o.put("accessIdMasked", id.length() > 8 ? id.substring(0, 4) + "••••" + id.substring(id.length() - 4) : "••••");
+                    o.put("hasSecret", !c.optString("access_secret").isEmpty());
+                    o.put("endpoint", c.optString("endpoint"));
+                    o.put("deviceId", c.optString("device_id"));
+                    o.put("deviceName", c.optString("device_name"));
+                }
+            } catch (Exception e) {
+                try { o.put("configured", false); } catch (Exception ignored) { }
+            }
+            return o.toString();
+        }
+
+        /**
+         * Try credentials and list the project's devices. An empty secret means "keep the
+         * saved one" (only when the Access ID is unchanged). Async via __reply.
+         */
+        @JavascriptInterface
+        public void testCredentials(String id, String accessId, String secret, String endpoint) {
+            pool.execute(() -> {
+                JSONObject out = new JSONObject();
+                try {
+                    JSONObject conf = credentials(accessId, secret, endpoint);
+                    out.put("devices", new Tuya(conf).listDevices());
+                } catch (Exception e) {
+                    try { out.put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) { }
+                }
+                reply(id, out.toString());
+            });
+        }
+
+        /** Save credentials + chosen device to private storage. Returns "" or an error message. */
+        @JavascriptInterface
+        public String saveConfig(String accessId, String secret, String endpoint, String deviceId, String deviceName) {
+            try {
+                if (deviceId == null || deviceId.trim().isEmpty()) throw new Exception("请先选择一台喂食器");
+                JSONObject conf = credentials(accessId, secret, endpoint);
+                conf.put("device_id", deviceId.trim()).put("device_name", deviceName == null ? "" : deviceName);
+                JSONObject old = Tuya.readConfig(MainActivity.this);
+                boolean switched = old == null || !deviceId.trim().equals(old.optString("device_id"));
+                Tuya.writeConfig(MainActivity.this, conf);
+                if (switched) History.reset(MainActivity.this);   // records belong to the old device
+                loadConfig();
+                if (tuya != null) {
+                    try { History.schedule(MainActivity.this); } catch (RuntimeException ignored) { }
+                }
+                return configError == null ? "" : configError;
+            } catch (Exception e) {
+                return String.valueOf(e.getMessage());
+            }
+        }
+
+        /** Forget credentials, device and local records on this phone. */
+        @JavascriptInterface
+        public void clearConfig() {
+            Tuya.configFile(MainActivity.this).delete();
+            History.reset(MainActivity.this);
+            OverlayService.stop(MainActivity.this);
+            getSystemService(android.app.job.JobScheduler.class).cancel(History.Job.ID);
+            loadConfig();
+        }
+
+        @JavascriptInterface
+        public void openTuyaSite() {
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://iot.tuya.com"))));
+        }
 
         @JavascriptInterface
         public String configError() { return configError == null ? "" : configError; }
