@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="feed1"
+        android:enabled="true"
+        android:icon="@drawable/ic_paw"
+        android:shortcutShortLabel="@string/feed1">
+        <intent
+            android:action="local.feeder.FEED"
+            android:targetPackage="local.feeder"
+            android:targetClass="local.feeder.MainActivity">
+            <extra android:name="portions" android:value="1" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="feed2"
+        android:enabled="true"
+        android:icon="@drawable/ic_paw"
+        android:shortcutShortLabel="@string/feed2">
+        <intent
+            android:action="local.feeder.FEED"
+            android:targetPackage="local.feeder"
+            android:targetClass="local.feeder.MainActivity">
+            <extra android:name="portions" android:value="2" />
+        </intent>
+    </shortcut>
+</shortcuts>

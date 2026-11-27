@@ -1,0 +1,7 @@
+{
+  "access_id": "在这里填 Access ID",
+  "access_secret": "在这里填 Access Secret",
+  "endpoint": "https://openapi.tuyacn.com",
+  "device_id": "",
+  "plan_editing": false
+}

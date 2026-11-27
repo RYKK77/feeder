@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>喂食器</title>
+<style>
+  :root {
+    --bg: #F7F1E8; --card: #FFFFFF; --ink: #3B2A20; --muted: #7A6656; --line: #F1EAE1;
+    --soft: #FDF0E4; --chip: #EDE5DA; --field: #F7F1E8;
+    --primary: #C8601F; --ring: #F8D9BF; --busy: #B39A86; --busy-ring: #E7DDD3;
+    --ok: #5E8C6A; --ok-ring: #DDEADF; --ok-text: #4F6E57; --err: #B3402F; --err-ring: #F2D2CC;
+    --off: #D9CFC4; --off-card: #FBF8F3; --off-ink: #8C7B6E;
+    --mark: #CF6A12; --s1: #FBE7D5; --s2: #F6C9A2; --s3: #EFA670; --empty: #F7F3EE; --empty-ink: #A8988A;
+    --shadow: 0 2px 10px rgba(59,42,32,.06); --tag-ink: #8A4513;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1B1612; --card: #26201B; --ink: #F4EDE4; --muted: #B5A99C; --line: #3A312A;
+      --soft: #3A2A1E; --chip: #3A312A; --field: #1B1612;
+      --primary: #C8601F; --ring: #5A3A22; --busy: #7D6A5C; --busy-ring: #4A4038;
+      --ok: #5E8C6A; --ok-ring: #2F4535; --ok-text: #8FBF9B; --err: #C2513F; --err-ring: #5A2C25;
+      --off: #4A4038; --off-card: #211B17; --off-ink: #9C8B7E;
+      --mark: #D6761F; --s1: #4A3020; --s2: #7A4A26; --s3: #B5652A; --empty: #221C17; --empty-ink: #7E7064;
+      --shadow: none; --tag-ink: #F2B98A;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { touch-action: pan-y; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .num { font-family: "Nunito", system-ui, sans-serif; font-weight: 800; font-variant-numeric: tabular-nums; }
+  main { padding: 24px 20px 120px; }
+  .card { background: var(--card); border-radius: 26px; box-shadow: var(--shadow); }
+
+  /* header */
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 4px 0; }
+  .head h1 { margin: 2px 0 4px; font-size: 27px; font-weight: 900; letter-spacing: .3px; line-height: 1.25; }
+  .sub { font-size: 14px; color: var(--muted); }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ok-text); }
+  .status.bad { color: var(--err); }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: currentColor; flex: none; }
+  .round {
+    width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); flex: none;
+    display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow);
+  }
+  .round:disabled { opacity: .4; }
+  .spin svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* feed tab */
+  .hero { margin-top: 18px; padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 16px; }
+  .hero-top { display: flex; align-items: center; gap: 14px; }
+  .big { font-size: 56px; line-height: 1; font-weight: 900; }
+  .ticks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tick { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border-radius: 14px; background: var(--soft); }
+  .tick .num { font-size: 15px; }
+  .tick.off, .tick.todo { background: var(--empty); }
+  .tick.off .num, .tick.todo .num { color: var(--muted); }
+  .feedzone { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 30px 0 26px; }
+  .feedbtn {
+    width: 176px; height: 176px; border-radius: 88px; border: 8px solid var(--ring); background: var(--primary);
+    color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    box-shadow: 0 10px 24px rgba(200,96,31,.28); transition: background .2s, border-color .2s, transform .1s;
+  }
+  .feedbtn:active { transform: scale(.97); }
+  .feedbtn.sending { background: var(--busy); border-color: var(--busy-ring); box-shadow: none; }
+  .feedbtn.done { background: var(--ok); border-color: var(--ok-ring); box-shadow: 0 10px 24px rgba(94,140,106,.3); }
+  .feedbtn.fail { background: var(--err); border-color: var(--err-ring); box-shadow: none; }
+  .feedbtn .lbl { font-size: 22px; font-weight: 900; letter-spacing: 1px; }
+  .chips { display: flex; gap: 8px; }
+  .chip { min-width: 60px; height: 44px; padding: 0 14px; border-radius: 22px; border: 0; background: var(--card); font-size: 15px; font-weight: 700; }
+  .chip.on { background: var(--ink); color: var(--bg); }
+  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .mini { border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .mini .k { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .mini .v { font-size: 16px; font-weight: 700; }
+  .mini .s { font-size: 12px; color: var(--muted); }
+  .switch {
+    width: 50px; height: 30px; border-radius: 15px; border: 0; padding: 3px; background: var(--off); flex: none;
+    display: flex; justify-content: flex-start; transition: background .2s;
+  }
+  .switch.on { background: var(--ok); justify-content: flex-end; }
+  .switch span { width: 24px; height: 24px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+
+  /* plan tab */
+  .btn-dark {
+    height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: var(--ink); color: var(--bg);
+    font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex: none;
+  }
+  .btn-dark:disabled { opacity: .4; }
+  .meals { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+  .meal { padding: 16px 18px; display: flex; flex-direction: column; gap: 16px; }
+  .meal.open { box-shadow: 0 0 0 2px var(--ring); }
+  .meal.off { background: var(--off-card); box-shadow: none; outline: 1px dashed var(--off); }
+  .meal-row { display: flex; align-items: center; gap: 14px; }
+  .micon { width: 44px; height: 44px; border-radius: 14px; background: var(--soft); color: var(--primary); display: flex; align-items: center; justify-content: center; flex: none; }
+  .meal.off .micon { background: var(--chip); color: var(--off-ink); }
+  .mtext { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; background: none; border: 0; padding: 0; }
+  .mtime { font-size: 30px; line-height: 1.1; }
+  .meal.off .mtime { color: var(--off-ink); }
+  .msub { font-size: 13px; color: var(--muted); }
+  .erow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .elabel { font-size: 14px; color: var(--muted); }
+  input[type=time] {
+    font: inherit; font-size: 18px; font-weight: 700; padding: 8px 12px; border-radius: 14px; border: 0;
+    background: var(--field); color: var(--ink);
+  }
+  .stepper { display: flex; align-items: center; gap: 4px; background: var(--field); border-radius: 22px; padding: 2px; }
+  .stepper button { width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--card); font-size: 20px; font-weight: 700; }
+  .stepper span { min-width: 54px; text-align: center; font-size: 16px; font-weight: 700; }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .day { height: 40px; border-radius: 20px; border: 0; background: var(--chip); font-size: 14px; font-weight: 700; }
+  .day.on { background: var(--primary); color: #fff; }
+  .del { border: 0; background: none; padding: 10px 0; color: var(--err); font-size: 14px; font-weight: 500; }
+  .link { border: 0; background: none; color: var(--primary); font-size: 14px; font-weight: 700; padding: 12px 4px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+  .savebar {
+    position: fixed; left: 0; right: 0; bottom: 76px; padding: 10px 20px; display: flex; gap: 10px;
+    background: var(--bg); box-shadow: 0 -6px 12px var(--bg); z-index: 4;
+  }
+  .savebar button { height: 50px; border-radius: 25px; border: 0; font-size: 15px; font-weight: 700; }
+  .savebar .ghost { flex: 1; background: var(--chip); }
+  .savebar .primary { flex: 2; background: var(--primary); color: #fff; font-size: 16px; font-weight: 900; }
+
+  /* history tab */
+  .mnav { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .mnav .grp { display: flex; align-items: center; gap: 4px; }
+  .mnav .grp button { width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--card); display: flex; align-items: center; justify-content: center; }
+  .mnav .grp button:disabled { color: var(--off); }
+  .mnav .ml { min-width: 112px; text-align: center; font-size: 17px; font-weight: 700; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .tile { border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .tile .k, .tile .s { font-size: 12px; color: var(--muted); }
+  .tile .v { font-size: 13px; font-weight: 700; }
+  .tile .v .num { font-size: 26px; font-weight: 900; }
+  .calcard { margin-top: 12px; padding: 16px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .wd { text-align: center; font-size: 12px; color: var(--muted); }
+  .c {
+    height: 50px; border-radius: 16px; border: 0; padding: 0; background: var(--empty); color: var(--empty-ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .c .num { font-size: 15px; font-weight: 700; line-height: 1.2; }
+  .c small { font-size: 10px; font-weight: 700; line-height: 1.3; min-height: 13px; }
+  .c.cov { color: var(--ink); background: var(--chip); }
+  .c.l1 { background: var(--s1); } .c.l2 { background: var(--s2); } .c.l3 { background: var(--s3); }
+  .c.sel { box-shadow: inset 0 0 0 2px var(--primary); }
+  .legend { display: flex; align-items: center; gap: 6px; padding: 4px 4px 0; font-size: 11px; color: var(--muted); }
+  .legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+  .legend .cov-note { margin-left: auto; }
+  .daycard { margin-top: 12px; padding: 18px; }
+  .daycard h2, .trend h2 { margin: 0; font-size: 17px; font-weight: 900; }
+  .dayhead { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 6px; }
+  .frow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .frow .fdot { width: 10px; height: 10px; border-radius: 5px; background: #E8833A; flex: none; }
+  .frow .fdot.man { background: var(--ink); }
+  .frow .num { font-size: 20px; min-width: 62px; }
+  .tag { font-size: 12px; font-weight: 700; color: var(--tag-ink); background: var(--soft); border-radius: 10px; padding: 2px 10px; }
+  .trend { margin-top: 12px; padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--field); border-radius: 12px; padding: 3px; }
+  .seg button { height: 32px; padding: 0 12px; border-radius: 9px; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+  .seg button.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(59,42,32,.12); }
+  .chartbox { position: relative; }
+  .chartbox svg { display: block; width: 100%; }
+  .chartbox text { fill: var(--muted); font-size: 11px; font-family: "Nunito", system-ui, sans-serif; }
+  .tip {
+    position: absolute; top: 0; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+    border-radius: 10px; padding: 6px 10px; font-size: 12px; white-space: nowrap; pointer-events: none; line-height: 1.4;
+  }
+  .tip b { display: block; font-size: 13px; }
+  .note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+
+  /* bottom tabs */
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 76px; padding: 6px 32px 10px; background: var(--card);
+    border-radius: 28px 28px 0 0; display: flex; justify-content: space-between; align-items: center;
+    box-shadow: 0 -2px 12px rgba(59,42,32,.06); z-index: 5;
+  }
+  nav.tabs button {
+    border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center;
+    gap: 3px; font-size: 12px; font-weight: 500; min-width: 64px; padding: 4px 0;
+  }
+  nav.tabs button.on { color: var(--primary); font-weight: 700; }
+
+  .msg {
+    position: fixed; left: 16px; right: 16px; top: 14px; padding: 12px 14px; border-radius: 14px;
+    color: #fff; font-size: 14px; display: none; z-index: 9;
+  }
+  .msg.ok { background: var(--ok); display: block; }
+  .msg.err { background: var(--err); display: block; }
+</style>
+</head>
+<body>
+<div class="msg" id="msg" role="status"></div>
+
+<main>
+  <!-- ============ 喂食 ============ -->
+  <section id="tab-feed">
+    <div class="head">
+      <div>
+        <div class="sub" id="dateLine"></div>
+        <h1 id="title">橘猫的喂食器</h1>
+        <div class="status" id="state"><span class="dot"></span><span>读取中…</span></div>
+      </div>
+      <button class="round" id="refresh" aria-label="刷新"></button>
+    </div>
+
+    <div class="card hero">
+      <div class="hero-top">
+        <svg width="104" height="96" viewBox="0 0 104 96" role="img" aria-label="橘猫插画">
+          <ellipse cx="52" cy="90" rx="40" ry="5" fill="#F1E6D6" opacity=".7"></ellipse>
+          <path d="M22 86 C18 60 28 44 52 44 C76 44 86 60 82 86 Z" fill="#E8833A"></path>
+          <path d="M40 86 C40 70 45 62 52 62 C59 62 64 70 64 86 Z" fill="#FBEBD9"></path>
+          <path d="M82 80 C96 78 98 64 90 58" fill="none" stroke="#E8833A" stroke-width="7" stroke-linecap="round"></path>
+          <path d="M24 30 L28 8 L42 22 Z" fill="#E8833A"></path>
+          <path d="M80 30 L76 8 L62 22 Z" fill="#E8833A"></path>
+          <path d="M29 26 L31 14 L38 21 Z" fill="#F6B28A"></path>
+          <path d="M75 26 L73 14 L66 21 Z" fill="#F6B28A"></path>
+          <ellipse cx="52" cy="36" rx="30" ry="25" fill="#E8833A"></ellipse>
+          <path d="M46 13 L47 22 M52 12 L52 22 M58 13 L57 22" stroke="#C8601F" stroke-width="3" stroke-linecap="round"></path>
+          <path d="M23 34 L31 35 M24 41 L31 40 M81 34 L73 35 M80 41 L73 40" stroke="#C8601F" stroke-width="2.5" stroke-linecap="round"></path>
+          <ellipse cx="52" cy="47" rx="13" ry="9" fill="#FBEBD9"></ellipse>
+          <path d="M40 35 Q43 31 46 35" fill="none" stroke="#3B2A20" stroke-width="2.6" stroke-linecap="round"></path>
+          <path d="M58 35 Q61 31 64 35" fill="none" stroke="#3B2A20" stroke-width="2.6" stroke-linecap="round"></path>
+          <path d="M49.5 43 L54.5 43 L52 46 Z" fill="#D46A6A"></path>
+          <path d="M52 46 Q49 50 46 48 M52 46 Q55 50 58 48" fill="none" stroke="#3B2A20" stroke-width="1.6" stroke-linecap="round"></path>
+          <path d="M86 88 L98 88 L95 80 L89 80 Z" fill="#C9B8A6"></path>
+        </svg>
+        <div>
+          <div class="sub">今天已吃</div>
+          <div><span class="num big" id="todayP">–</span> <span style="font-size:16px;font-weight:700">份</span></div>
+          <div class="sub" id="todaySub">&nbsp;</div>
+        </div>
+      </div>
+      <div class="ticks" id="ticks"></div>
+    </div>
+
+    <div class="feedzone">
+      <button class="feedbtn" id="feedBtn" aria-label="立即喂食"></button>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="duo">
+      <div class="card mini">
+        <div class="k"><span id="icClock"></span><span>下一餐</span></div>
+        <div class="v" id="nextMeal">–</div>
+        <div class="s" id="nextSub">&nbsp;</div>
+      </div>
+      <div class="card mini">
+        <div class="k">悬浮喂食按钮</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <span class="v" id="floatLabel">已关闭</span>
+          <button class="switch" id="floatSwitch" aria-label="悬浮喂食按钮开关"><span></span></button>
+        </div>
+        <div class="s">在监控等 App 上点一下喂 1 份</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 计划 ============ -->
+  <section id="tab-plan" hidden>
+    <div class="head" style="align-items:flex-end">
+      <div>
+        <h1>定时计划</h1>
+        <div class="sub" id="planSub">&nbsp;</div>
+      </div>
+      <button class="btn-dark" id="add"></button>
+    </div>
+    <div class="meals" id="meals"><div class="empty">读取中…</div></div>
+    <button class="link" id="undo" hidden>撤销上次保存</button>
+  </section>
+
+  <!-- ============ 记录 ============ -->
+  <section id="tab-hist" hidden>
+    <div class="head"><div><h1>投喂记录</h1></div></div>
+    <div class="mnav" id="hNav">
+      <div class="grp">
+        <button id="hPrev" aria-label="上个月"></button>
+        <span class="ml" id="hMonthLabel"></span>
+        <button id="hNext" aria-label="下个月"></button>
+      </div>
+      <button class="link" id="hNow" hidden style="padding:8px 4px">回到本月</button>
+      <span class="sub" id="hSync" style="font-size:12px"></span>
+    </div>
+    <div class="tiles" id="hTiles"></div>
+    <div class="card calcard">
+      <div class="cal" id="hCal"></div>
+      <div class="legend">
+        <span>少</span><i style="background:var(--s1)"></i><i style="background:var(--s2)"></i><i style="background:var(--s3)"></i><span>多</span>
+        <span class="cov-note" id="hCov"></span>
+      </div>
+    </div>
+    <div class="card daycard" id="hDay"></div>
+    <div class="card trend">
+      <div class="trend-head">
+        <h2>投喂趋势</h2>
+        <div style="display:flex;gap:6px">
+          <span class="seg" id="hDimSeg"><button data-v="day" class="on">按日</button><button data-v="month">按月</button></span>
+          <span class="seg" id="hStyleSeg"><button data-v="bar" class="on" aria-label="柱状图">柱状</button><button data-v="line" aria-label="折线图">折线</button></span>
+        </div>
+      </div>
+      <div class="chartbox" id="hChart"></div>
+      <p class="note" id="hNote"></p>
+    </div>
+  </section>
+</main>
+
+<div class="savebar" id="savebar" hidden>
+  <button class="ghost" id="discard">放弃修改</button>
+  <button class="primary" id="save">保存到喂食器</button>
+</div>
+
+<nav class="tabs">
+  <button id="nav-feed" class="on" data-tab="feed"></button>
+  <button id="nav-plan" data-tab="plan"></button>
+  <button id="nav-hist" data-tab="hist"></button>
+</nav>
+
+<script>
+"use strict";
+// ---------- native bridge ----------
+let seq = 0;
+const pending = {};
+window.__reply = (id, json) => { const f = pending[id]; delete pending[id]; if (f) f(JSON.parse(json)); };
+function api(method, path, query, body) {
+  return new Promise(resolve => {
+    const id = "r" + (++seq);
+    pending[id] = resolve;
+    Native.call(id, method, path, query ? JSON.stringify(query) : "", body ? JSON.stringify(body) : "");
+  });
+}
+function histCall(sync) {
+  return new Promise(resolve => { const id = "h" + (++seq); pending[id] = resolve; Native.history(id, sync); });
+}
+const DID = Native.deviceId();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const DAY = ["一", "二", "三", "四", "五", "六", "日"];   // plan index: 0 = 周一
+
+// ---------- icons (inline stroke SVG) ----------
+const PAW = (s, fill) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" fill="${fill || "currentColor"}" aria-hidden="true"><ellipse cx="24" cy="31" rx="10" ry="8"/><ellipse cx="13" cy="21" rx="3.6" ry="4.6"/><ellipse cx="35" cy="21" rx="3.6" ry="4.6"/><ellipse cx="19" cy="12.5" rx="3.6" ry="4.8"/><ellipse cx="29" cy="12.5" rx="3.6" ry="4.8"/></svg>`;
+const SV = (s, d, w) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const I = {
+  check: s => SV(s, '<path d="M5 12l5 5 9-10"/>', 2.8),
+  bang: s => SV(s, '<path d="M12 6v8M12 18h.01"/>', 2.8),
+  dash: s => SV(s, '<path d="M7 12h10"/>', 2.5),
+  clock: s => SV(s, '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  cal: s => SV(s, '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  plus: s => SV(s, '<path d="M12 5v14M5 12h14"/>', 2.6),
+  left: s => SV(s, '<path d="M15 6l-6 6 6 6"/>', 2.4),
+  right: s => SV(s, '<path d="M9 6l6 6-6 6"/>', 2.4),
+  refresh: s => SV(s, '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
+  sunrise: s => SV(s, '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  sun: s => SV(s, '<circle cx="12" cy="12" r="5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5"/>'),
+  sunset: s => SV(s, '<path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V2M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M16 5l-4 4-4-4"/>'),
+  moon: s => SV(s, '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+};
+function mealKind(h) {
+  if (h < 10) return { name: "早餐", icon: I.sunrise };
+  if (h < 14) return { name: "午餐", icon: I.sun };
+  if (h < 18) return { name: "下午", icon: I.sunset };
+  return { name: "晚餐", icon: I.moon };
+}
+
+// ---------- meal_plan codec (verified against the Smart Life app) ----------
+// 5 bytes per meal: weekday mask, hour, minute, portions, enabled. Day d (0 = 周一) is bit (6 - d).
+const bit = d => 1 << (6 - d);
+function decodePlan(b64) {
+  const s = atob(b64 || "");
+  if (s.length % 5) throw new Error("计划数据格式未知");
+  const out = [];
+  for (let i = 0; i < s.length; i += 5) {
+    const b = [...s.slice(i, i + 5)].map(c => c.charCodeAt(0));
+    out.push({ days: [0, 1, 2, 3, 4, 5, 6].filter(d => b[0] & bit(d)), hour: b[1], minute: b[2], portions: b[3], enabled: !!b[4] });
+  }
+  return out;
+}
+function encodePlan(list) {
+  let s = "";
+  for (const m of list) {
+    const mask = [...new Set(m.days)].reduce((a, d) => a | bit(d), 0);
+    if (!mask || m.hour < 0 || m.hour > 23 || m.minute < 0 || m.minute > 59 || m.portions < 1 || m.portions > 12)
+      throw new Error("有无效的餐次");
+    s += String.fromCharCode(mask, m.hour, m.minute, m.portions, m.enabled ? 1 : 0);
+  }
+  return btoa(s);
+}
+function daysText(days) {
+  const k = [...days].sort().join("");
+  if (k === "0123456") return "每天";
+  if (k === "01234") return "工作日";
+  if (k === "56") return "周末";
+  return "周" + [...days].sort().map(d => DAY[d]).join("、");
+}
+
+// ---------- state ----------
+let saved = [], meals = [], savedRaw = null, openIdx = -1, busy = false;
+let portions = 1, phase = "idle", device = null, feedState = "";
+let hist = [];
+const dirty = () => JSON.stringify(meals) !== JSON.stringify(saved);
+
+function flash(text, err) {
+  const m = $("msg");
+  m.textContent = text;
+  m.className = "msg " + (err ? "err" : "ok");
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => { m.className = "msg"; }, err ? 6000 : 2500);
+}
+function setBusy(b) {
+  busy = b;
+  $("refresh").classList.toggle("spin", b);
+  $("refresh").disabled = b;
+  $("save").disabled = b;
+}
+
+// ---------- tabs ----------
+let tab = "feed";
+function showTab(t) {
+  tab = t;
+  for (const x of ["feed", "plan", "hist"]) {
+    $("tab-" + x).hidden = x !== t;
+    $("nav-" + x).classList.toggle("on", x === t);
+  }
+  renderSavebar();
+  window.scrollTo(0, 0);
+  if (t === "hist") renderHistory();
+}
+
+// ---------- 喂食 tab ----------
+const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const dayKey = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+function todayRecords() {
+  const k = dayKey(new Date());
+  return hist.filter(r => dayKey(new Date(r.t)) === k);
+}
+function renderFeedTab() {
+  const now = new Date();
+  $("dateLine").textContent = `${now.getMonth() + 1}月${now.getDate()}日 · 周${WEEK[now.getDay()]}`;
+  const recs = todayRecords(), p = recs.reduce((a, r) => a + r.n, 0);
+  $("todayP").textContent = p;
+  const last = recs[recs.length - 1];
+  $("todaySub").textContent = recs.length ? `共 ${recs.length} 次 · 最近 ${pad(new Date(last.t).getHours())}:${pad(new Date(last.t).getMinutes())}` : "今天还没有出粮记录";
+  $("title").textContent = p === 0 ? "橘猫还没开饭" : p >= 3 ? "橘猫今天吃得不错" : "橘猫今天吃了一点";
+
+  // today's meals: ✓ eaten (a feed within -5…+20 min), clock = later, dash = switched off, ! = no record
+  const wd = (now.getDay() + 6) % 7;
+  const todays = saved.filter(m => m.days.includes(wd)).sort((a, b) => a.hour * 60 + a.minute - b.hour * 60 - b.minute);
+  $("ticks").innerHTML = todays.length ? todays.map(m => {
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), m.hour, m.minute).getTime();
+    let cls = "", icon;
+    if (!m.enabled) { cls = "off"; icon = I.dash(16); }
+    else if (at > now.getTime()) { cls = "todo"; icon = I.clock(16); }
+    else if (recs.some(r => r.t >= at - 300000 && r.t <= at + 1200000)) { icon = `<span style="color:var(--primary);display:flex">${I.check(16)}</span>`; }
+    else { cls = "todo"; icon = I.bang(16); }
+    return `<div class="tick ${cls}">${icon}<span class="num">${pad(m.hour)}:${pad(m.minute)}</span></div>`;
+  }).join("") : '<div class="empty" style="grid-column:1/-1">今天没有定时餐次</div>';
+
+  // next scheduled meal
+  let next = null;
+  for (let off = 0; off < 8 && !next; off++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off), w = (d.getDay() + 6) % 7;
+    const cands = saved.filter(m => m.enabled && m.days.includes(w))
+      .map(m => ({ m, at: new Date(d.getFullYear(), d.getMonth(), d.getDate(), m.hour, m.minute) }))
+      .filter(x => x.at > now).sort((a, b) => a.at - b.at);
+    if (cands.length) next = { ...cands[0], off };
+  }
+  if (next) {
+    const when = next.off === 0 ? "今天" : next.off === 1 ? "明天" : `周${WEEK[next.at.getDay()]}`;
+    $("nextMeal").innerHTML = `${when} <span class="num">${pad(next.m.hour)}:${pad(next.m.minute)}</span>`;
+    const offLater = todays.find(m => !m.enabled && new Date(now.getFullYear(), now.getMonth(), now.getDate(), m.hour, m.minute) > now);
+    $("nextSub").textContent = `${next.m.portions} 份` + (offLater ? ` · ${pad(offLater.hour)}:${pad(offLater.minute)} 已关闭` : "");
+  } else {
+    $("nextMeal").textContent = saved.length ? "没有开启的餐次" : "–";
+    $("nextSub").textContent = " ";
+  }
+  renderFeedButton();
+  renderOverlay();
+}
+function renderFeedButton() {
+  const b = $("feedBtn");
+  b.className = "feedbtn " + (phase === "idle" ? "" : phase);
+  const icon = phase === "done" ? I.check(48) : phase === "fail" ? I.bang(48) : PAW(48, "#fff");
+  const label = phase === "sending" ? "出粮中…" : phase === "done" ? "已出粮" : phase === "fail" ? "没喂上" : `喂 ${portions} 份`;
+  b.innerHTML = `${icon}<span class="lbl">${label}</span>`;
+  $("chips").innerHTML = [1, 2, 3, 4].map(n =>
+    `<button class="chip ${n === portions ? "on" : ""}" data-n="${n}" aria-pressed="${n === portions}">${n} 份</button>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(c => c.onclick = () => { portions = Number(c.dataset.n); renderFeedButton(); });
+}
+function renderState() {
+  const el = $("state");
+  if (!device) return;
+  const fs = { standby: "待机中", feeding: "出粮中", done: "刚出完粮" }[feedState] || "";
+  el.className = "status" + (device.online ? "" : " bad");
+  el.innerHTML = `<span class="dot"></span><span>喂食器${device.online ? "在线" : "离线"}${fs ? " · " + fs : ""}</span>`;
+}
+async function feed() {
+  if (phase !== "idle") return;
+  phase = "sending"; renderFeedButton();
+  const n = portions;
+  const r = await api("POST", `/v1.0/iot-03/devices/${DID}/commands`, null, { commands: [{ code: "manual_feed", value: n }] });
+  phase = r.success ? "done" : "fail";
+  renderFeedButton();
+  if (!r.success) flash(`喂食失败：${r.code || ""} ${r.msg || ""}`, true);
+  setTimeout(() => { phase = "idle"; renderFeedButton(); }, 3000);
+  if (r.success) setTimeout(refresh, 6000);
+}
+
+function renderOverlay() {
+  const on = Native.overlayRunning();
+  $("floatLabel").textContent = on ? "已开启" : "已关闭";
+  $("floatSwitch").classList.toggle("on", on);
+  $("floatSwitch").setAttribute("aria-pressed", String(on));
+}
+
+// ---------- 计划 tab ----------
+function renderMeals() {
+  const box = $("meals");
+  const on = saved.filter(m => m.enabled);
+  const allDaily = on.every(m => m.days.length === 7);
+  $("planSub").textContent = on.length
+    ? `${on.length} 餐开启 · ` + (allDaily ? `每天 ${on.reduce((a, m) => a + m.portions, 0)} 份`
+                                          : `每周 ${on.reduce((a, m) => a + m.portions * m.days.length, 0)} 份`)
+    : "没有开启的餐次";
+  box.innerHTML = "";
+  if (!meals.length) box.innerHTML = '<div class="empty">还没有定时计划，点右上角添加</div>';
+  meals.forEach((m, i) => {
+    const k = mealKind(m.hour), open = openIdx === i;
+    const el = document.createElement("div");
+    el.className = "card meal" + (m.enabled ? "" : " off") + (open ? " open" : "");
+    el.innerHTML = `
+      <div class="meal-row">
+        <span class="micon">${k.icon(22)}</span>
+        <button class="mtext" aria-expanded="${open}" aria-label="编辑 ${pad(m.hour)}:${pad(m.minute)} 这一餐">
+          <span class="num mtime">${pad(m.hour)}:${pad(m.minute)}</span>
+          <span class="msub">${k.name} · ${daysText(m.days)} · ${m.portions} 份${m.enabled ? "" : " · 已关闭"}</span>
+        </button>
+        <button class="switch ${m.enabled ? "on" : ""}" aria-label="${m.enabled ? "关闭" : "开启"}这一餐"><span></span></button>
+      </div>`;
+    el.querySelector(".mtext").onclick = () => { openIdx = open ? -1 : i; renderMeals(); };
+    el.querySelector(".switch").onclick = () => { m.enabled = !m.enabled; renderMeals(); };
+    if (open) {
+      const ed = document.createElement("div");
+      ed.style.cssText = "display:flex;flex-direction:column;gap:16px";
+      ed.innerHTML = `
+        <div class="erow"><label class="elabel" for="t${i}">时间</label><input id="t${i}" type="time" value="${pad(m.hour)}:${pad(m.minute)}"></div>
+        <div class="erow"><span class="elabel">份数</span>
+          <div class="stepper"><button data-d="-1" aria-label="减少一份">−</button><span><span class="num">${m.portions}</span> 份</span><button data-d="1" aria-label="增加一份">+</button></div></div>
+        <div style="display:flex;flex-direction:column;gap:8px"><span class="elabel">重复</span>
+          <div class="days">${DAY.map((d, j) => `<button class="day ${m.days.includes(j) ? "on" : ""}" data-j="${j}" aria-pressed="${m.days.includes(j)}">${d}</button>`).join("")}</div></div>
+        <div class="erow"><button class="del">删除这一餐</button><span class="elabel" style="font-size:12px">改完点下方保存</span></div>`;
+      ed.querySelector("input").onchange = e => {
+        const [h, mi] = e.target.value.split(":").map(Number);
+        if (!isNaN(h)) { m.hour = h; m.minute = mi; renderMeals(); }
+      };
+      ed.querySelectorAll(".stepper button").forEach(b => b.onclick = () => {
+        m.portions = Math.min(12, Math.max(1, m.portions + Number(b.dataset.d))); renderMeals();
+      });
+      ed.querySelectorAll(".day").forEach(b => b.onclick = () => {
+        const j = Number(b.dataset.j);
+        if (m.days.includes(j)) { if (m.days.length > 1) m.days = m.days.filter(x => x !== j); }
+        else m.days = [...m.days, j].sort();
+        renderMeals();
+      });
+      ed.querySelector(".del").onclick = () => { meals.splice(i, 1); openIdx = -1; renderMeals(); };
+      el.appendChild(ed);
+    }
+    box.appendChild(el);
+  });
+  $("add").disabled = meals.length >= 10;
+  $("undo").hidden = !lastBackup() || dirty();
+  renderSavebar();
+}
+function renderSavebar() { $("savebar").hidden = !(tab === "plan" && dirty()); }
+
+function backups() { try { return JSON.parse(localStorage.getItem("plan_backups") || "[]"); } catch (e) { return []; } }
+function lastBackup() { const b = backups(); return b[b.length - 1]; }
+function pushBackup(raw) {
+  try { const b = backups(); b.push({ raw, at: Date.now() }); localStorage.setItem("plan_backups", JSON.stringify(b.slice(-10))); } catch (e) {}
+}
+async function readStatus() {
+  const r = await api("GET", `/v1.0/iot-03/devices/${DID}/status`);
+  if (!r.success) throw new Error(`读取状态失败：${r.code || ""} ${r.msg || ""}`);
+  return Object.fromEntries(r.result.map(s => [s.code, s.value]));
+}
+async function writePlan(raw, label) {
+  setBusy(true);
+  try {
+    const r = await api("POST", `/v1.0/iot-03/devices/${DID}/commands`, null, { commands: [{ code: "meal_plan", value: raw }] });
+    if (!r.success) throw new Error(`保存失败：${r.code || ""} ${r.msg || ""}`);
+    for (let i = 0; i < 5; i++) {
+      await sleep(1500);
+      const st = await readStatus();
+      if (st.meal_plan === raw) {
+        savedRaw = raw; saved = decodePlan(raw); meals = JSON.parse(JSON.stringify(saved));
+        openIdx = -1; renderMeals(); renderFeedTab(); flash(label); return true;
+      }
+    }
+    throw new Error("写入后读回的值不一致，请刷新确认");
+  } catch (e) {
+    flash(e.message, true); return false;
+  } finally {
+    setBusy(false);
+  }
+}
+async function save() {
+  let raw;
+  try { raw = encodePlan(meals); } catch (e) { flash(e.message, true); return; }
+  const before = savedRaw;
+  if (await writePlan(raw, "定时计划已保存") && before !== null) pushBackup(before);
+}
+async function undo() {
+  const b = backups(), last = b.pop();
+  if (!last) return;
+  if (await writePlan(last.raw, "已恢复到上次保存前的计划")) {
+    try { localStorage.setItem("plan_backups", JSON.stringify(b)); } catch (e) {}
+    renderMeals();
+  }
+}
+
+// ---------- 记录 tab (local archive; the cloud keeps only ~7 days) ----------
+let hDim = "day", hStyle = "bar", hSel = -1;
+const monthStart = d => new Date(d.getFullYear(), d.getMonth(), 1);
+let hMonth = monthStart(new Date()), hSelDay = dayStart(new Date()), histSyncedAt = 0;
+
+async function loadHistory(sync) {
+  const r = await histCall(sync);
+  if (r.error) { if (sync) flash("同步记录失败：" + r.error, true); return; }
+  hist = (r.records || []).map(x => ({ t: x.t, n: x.n, manual: x.src === "manual" })).sort((a, b) => a.t - b.t);
+  histSyncedAt = r.synced_at || 0;
+  renderFeedTab();
+  if (tab === "hist") renderHistory();
+}
+function hStats() {
+  const byDay = new Map();
+  for (const r of hist) { const k = dayKey(new Date(r.t)); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(r); }
+  const start = hist.length ? dayStart(new Date(hist[0].t)) : null, today = dayStart(new Date());
+  const covered = d => !!start && d >= start && d <= today;
+  const day = d => { const rs = byDay.get(dayKey(d)) || []; return { d, p: rs.reduce((a, r) => a + r.n, 0), f: rs.length, rs }; };
+  return { start, today, covered, day };
+}
+const daysIn = m => Array.from({ length: new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate() },
+  (_, i) => new Date(m.getFullYear(), m.getMonth(), i + 1));
+function monthSeries(S) {
+  const cur = monthStart(new Date()), out = [];
+  for (let back = 11; back >= 0; back--) {
+    const m = new Date(cur.getFullYear(), cur.getMonth() - back, 1);
+    const ds = daysIn(m).filter(S.covered).map(S.day);
+    out.push({ m, v: ds.length ? ds.reduce((a, x) => a + x.p, 0) : null, f: ds.reduce((a, x) => a + x.f, 0), days: ds.length });
+  }
+  return out;
+}
+const tile = (k, v, s) => `<div class="card tile"><span class="k">${k}</span><span class="v"><span class="num">${v}</span> 份</span><span class="s">${s}</span></div>`;
+
+function renderHistory() {
+  const S = hStats(), t = S.day(S.today), cur = monthStart(new Date());
+  const ds = daysIn(hMonth).filter(S.covered).map(S.day), total = ds.reduce((a, x) => a + x.p, 0);
+  $("hMonthLabel").textContent = `${hMonth.getFullYear()} 年 ${hMonth.getMonth() + 1} 月`;
+  $("hNext").disabled = hMonth >= cur;
+  $("hNow").hidden = hMonth.getTime() === cur.getTime();
+  $("hSync").hidden = !$("hNow").hidden;
+  const sy = histSyncedAt ? new Date(histSyncedAt) : null;
+  $("hSync").textContent = sy ? `同步于 ${pad(sy.getHours())}:${pad(sy.getMinutes())}` : "";
+  $("hTiles").innerHTML = tile(hMonth.getTime() === cur.getTime() ? "本月合计" : `${hMonth.getMonth() + 1} 月合计`, total, `${ds.reduce((a, x) => a + x.f, 0)} 次`)
+    + tile("日均", ds.length ? (total / ds.length).toFixed(1) : "–", ds.length ? `记录 ${ds.length} 天` : "暂无记录")
+    + tile("今天", t.p, `${t.f} 次`);
+  renderCalendar(S);
+  renderDay(S);
+  renderChart(S);
+  $("hCov").textContent = S.start ? `${S.start.getMonth() + 1} 月 ${S.start.getDate()} 日起开始记录` : "";
+  $("hNote").textContent = S.start
+    ? `云端只保留最近 7 天的记录，本机从 ${S.start.getMonth() + 1} 月 ${S.start.getDate()} 日起积累；更早的日子空着，不算作 0。`
+    : "还没有记录。";
+}
+function renderCalendar(S) {
+  const days = daysIn(hMonth), lead = (hMonth.getDay() + 6) % 7;
+  const maxP = Math.max(1, ...days.map(d => S.day(d).p));
+  let html = DAY.map(w => `<span class="wd">${w}</span>`).join("") + "<span></span>".repeat(lead);
+  for (const d of days) {
+    const c = S.covered(d), st = S.day(d), r = st.p / maxP;
+    const lvl = !st.p ? "" : r <= 0.6 ? " l1" : r <= 0.85 ? " l2" : " l3";
+    const sel = d.getTime() === hSelDay.getTime() ? " sel" : "";
+    const label = `${d.getMonth() + 1}月${d.getDate()}日 ` + (c ? `${st.p} 份` : "无记录");
+    html += `<button class="c${c ? " cov" : ""}${lvl}${sel}" data-k="${d.getTime()}" aria-label="${label}"><span class="num">${d.getDate()}</span><small>${c ? st.p + " 份" : ""}</small></button>`;
+  }
+  $("hCal").innerHTML = html;
+  $("hCal").querySelectorAll(".c").forEach(b => b.onclick = () => {
+    hSelDay = new Date(Number(b.dataset.k)); renderCalendar(hStats()); renderDay(hStats());
+    $("hDay").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+}
+function renderDay(S) {
+  const d = hSelDay, st = S.day(d);
+  let html = `<div class="dayhead"><h2>${d.getMonth() + 1}月${d.getDate()}日 周${WEEK[d.getDay()]}</h2><span style="font-size:14px;font-weight:700">${st.p} 份 · ${st.f} 次</span></div>`;
+  if (!st.rs.length) html += `<div class="empty">${S.covered(d) ? "这天没有出粮记录" : "这天还没开始记录"}</div>`;
+  for (const r of st.rs) {
+    const t = new Date(r.t);
+    html += `<div class="frow"><span class="fdot${r.manual ? " man" : ""}"></span><span class="num">${pad(t.getHours())}:${pad(t.getMinutes())}</span><span style="flex:1">${r.n} 份</span>${r.manual ? '<span class="tag">手动</span>' : ""}</div>`;
+  }
+  $("hDay").innerHTML = html;
+}
+function niceStep(max) { for (const s of [1, 2, 5, 10, 20, 50, 100, 200, 500]) if (max / s <= 4) return s; return 1000; }
+function renderChart(S) {
+  const box = $("hChart");
+  const slots = hDim === "day"
+    ? daysIn(hMonth).map(d => {
+        const st = S.day(d);
+        return { lab: d.getDate(), v: S.covered(d) ? st.p : null, tip: `${d.getMonth() + 1}月${d.getDate()}日 周${WEEK[d.getDay()]}`, sub: `${st.p} 份 · ${st.f} 次` };
+      })
+    : monthSeries(S).map(x => ({ lab: x.m.getMonth() + 1, v: x.v, tip: `${x.m.getFullYear()}年${x.m.getMonth() + 1}月`,
+        sub: `${x.v || 0} 份 · ${x.f} 次`, extra: x.days ? `日均 ${(x.v / x.days).toFixed(1)} 份（${x.days} 天）` : "" }));
+  const vals = slots.map(s => s.v).filter(v => v !== null);
+  if (!vals.length) { box.innerHTML = '<div class="empty" style="padding:40px 0;text-align:center">这段时间还没有记录</div>'; return; }
+  const W = Math.max(260, box.clientWidth || 300), H = 210, L = 22, R = 4, T = 48, B = 22;
+  const max = Math.max(1, ...vals), step = niceStep(max), ymax = Math.ceil(max / step) * step;
+  const ph = H - T - B, band = (W - L - R) / slots.length, y = v => H - B - v / ymax * ph, cx = i => L + i * band + band / 2;
+  let g = "";
+  for (let v = 0; v <= ymax; v += step)
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  slots.forEach((s, i) => {
+    const show = hDim === "day" ? [1, 5, 10, 15, 20, 25, 30].includes(s.lab) : (band >= 22 || i % 2 === 0);
+    if (show) g += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle">${hDim === "day" ? s.lab : s.lab + "月"}</text>`;
+  });
+  const selOk = hSel >= 0 && slots[hSel] && slots[hSel].v !== null;
+  if (selOk) g += `<line x1="${cx(hSel)}" x2="${cx(hSel)}" y1="${T - 8}" y2="${H - B}" stroke="var(--muted)" stroke-opacity=".35"/>`;
+  if (hStyle === "bar") {
+    slots.forEach((s, i) => {
+      if (!s.v) return;
+      const w = Math.max(2, band * 0.7), x = cx(i) - w / 2, top = y(s.v), h = H - B - top, r = Math.min(4, w / 2, h);
+      g += `<path d="M${x},${H - B} V${top + r} Q${x},${top} ${x + r},${top} H${x + w - r} Q${x + w},${top} ${x + w},${top + r} V${H - B} Z" fill="var(--mark)" opacity="${!selOk || hSel === i ? 1 : 0.5}"/>`;
+    });
+  } else {
+    let seg = [];
+    const flush = () => { if (seg.length > 1) g += `<polyline points="${seg.join(" ")}" fill="none" stroke="var(--mark)" stroke-width="2" stroke-linejoin="round"/>`; seg = []; };
+    slots.forEach((s, i) => { if (s.v === null) flush(); else seg.push(`${cx(i)},${y(s.v)}`); });
+    flush();
+    slots.forEach((s, i) => { if (s.v !== null) g += `<circle cx="${cx(i)}" cy="${y(s.v)}" r="${hSel === i ? 6 : 4}" fill="var(--mark)" stroke="var(--card)" stroke-width="2"/>`; });
+  }
+  slots.forEach((s, i) => { if (s.v !== null) g += `<rect class="hit" data-i="${i}" x="${L + i * band}" y="${T - 10}" width="${band}" height="${ph + 10}" fill="transparent"/>`; });
+  let tip = "";
+  if (selOk) {
+    const s = slots[hSel], left = Math.min(W - 70, Math.max(70, cx(hSel)));
+    tip = `<div class="tip" style="left:${left}px">${s.tip}<b>${s.sub}</b>${s.extra || ""}</div>`;
+  }
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="投喂份数趋势图">${g}</svg>${tip}`;
+  box.querySelectorAll(".hit").forEach(r => r.addEventListener("click", () => {
+    const i = Number(r.dataset.i); hSel = hSel === i ? -1 : i; renderChart(hStats());
+  }));
+}
+function bindSeg(id, set) {
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    set(b.dataset.v); hSel = -1; renderChart(hStats());
+  });
+}
+
+// ---------- refresh ----------
+async function refresh() {
+  const cfgErr = Native.configError();
+  if (cfgErr) { $("state").className = "status bad"; $("state").innerHTML = `<span class="dot"></span><span>${cfgErr}</span>`; return; }
+  if (busy) return;
+  setBusy(true);
+  try {
+    const [info, st] = await Promise.all([api("GET", `/v1.0/iot-03/devices/${DID}`), readStatus()]);
+    if (info.success) device = { online: !!info.result.online, name: info.result.name };
+    feedState = st.feed_state || "";
+    renderState();
+    savedRaw = st.meal_plan || "";
+    const parsed = decodePlan(savedRaw);
+    if (!dirty()) meals = JSON.parse(JSON.stringify(parsed));
+    saved = parsed;
+    renderMeals();
+    renderFeedTab();
+  } catch (e) {
+    flash(e.message, true);
+    $("state").className = "status bad";
+    $("state").innerHTML = '<span class="dot"></span><span>读取失败，点右上角重试</span>';
+  } finally {
+    setBusy(false);
+  }
+  await loadHistory(true);
+}
+
+// ---------- wiring ----------
+$("refresh").innerHTML = I.refresh(20);
+$("icClock").innerHTML = I.clock(15);
+$("add").innerHTML = I.plus(16) + "<span>添加</span>";
+$("hPrev").innerHTML = I.left(18);
+$("hNext").innerHTML = I.right(18);
+$("nav-feed").innerHTML = PAW(24) + "<span>喂食</span>";
+$("nav-plan").innerHTML = I.clock(24) + "<span>计划</span>";
+$("nav-hist").innerHTML = I.cal(24) + "<span>记录</span>";
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$("feedBtn").onclick = feed;
+$("refresh").onclick = refresh;
+$("floatSwitch").onclick = () => Native.toggleOverlay();
+$("add").onclick = () => {
+  meals.push({ days: [0, 1, 2, 3, 4, 5, 6], hour: 12, minute: 0, portions: 1, enabled: true });
+  openIdx = meals.length - 1; renderMeals();
+};
+$("discard").onclick = () => { meals = JSON.parse(JSON.stringify(saved)); openIdx = -1; renderMeals(); };
+$("save").onclick = save;
+$("undo").onclick = undo;
+$("hPrev").onclick = () => { hMonth = new Date(hMonth.getFullYear(), hMonth.getMonth() - 1, 1); hSel = -1; renderHistory(); };
+$("hNext").onclick = () => { hMonth = new Date(hMonth.getFullYear(), hMonth.getMonth() + 1, 1); hSel = -1; renderHistory(); };
+$("hNow").onclick = () => { hMonth = monthStart(new Date()); hSel = -1; renderHistory(); };
+bindSeg("hDimSeg", v => hDim = v);
+bindSeg("hStyleSeg", v => hStyle = v);
+window.addEventListener("resize", () => { if (tab === "hist") renderChart(hStats()); });
+window.onOverlayChanged = renderOverlay;
+window.onAppResume = () => { if (!dirty()) refresh(); };
+window.onFedFromShortcut = () => setTimeout(refresh, 6000);
+setInterval(() => { if (tab === "feed") renderFeedTab(); }, 60000);
+
+renderFeedTab();
+loadHistory(false);
+refresh();
+</script>
+</body>
+</html>

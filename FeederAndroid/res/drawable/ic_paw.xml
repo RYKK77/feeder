@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paw print on an orange circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#C8601F"
+        android:pathData="M24,0a24,24 0 1,0 0.001,0z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M24,24c-5,0 -10,5.5 -10,9.5c0,3 2.5,4.5 5,4.5c2,0 3.2,-1 5,-1s3,1 5,1c2.5,0 5,-1.5 5,-4.5c0,-4 -5,-9.5 -10,-9.5z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M15,21.5a3.2,4 0 1,0 0.001,0z M33,21.5a3.2,4 0 1,0 0.001,0z M20,12.5a3.4,4.3 0 1,0 0.001,0z M28,12.5a3.4,4.3 0 1,0 0.001,0z" />
+</vector>

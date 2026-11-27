@@ -1,0 +1,20 @@
+# --- secrets & personal data: never commit ---
+config.json
+token.json
+feed_history.json
+meal_plan_backups/
+*.keystore
+*.jks
+*.pass
+
+# --- build outputs ---
+FeederBar/FeederBar.app/
+FeederAndroid/build/
+*.apk
+*.idsig
+
+# --- misc ---
+__pycache__/
+*.pyc
+.DS_Store
+.claude/
