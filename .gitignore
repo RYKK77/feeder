@@ -9,6 +9,7 @@ meal_plan_backups/
 
 # --- build outputs ---
 FeederBar/FeederBar.app/
+FeederBar/build/
 FeederAndroid/build/
 *.apk
 *.idsig
@@ -18,3 +19,6 @@ __pycache__/
 *.pyc
 .DS_Store
 .claude/
+
+# release artifacts (uploaded to GitHub Releases, not committed)
+release/
